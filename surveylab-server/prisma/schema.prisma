@@ -1,0 +1,166 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  researcher
+  admin
+}
+
+enum SurveyStatus {
+  draft
+  published
+  closed
+  archived
+}
+
+enum QuestionType {
+  text
+  textarea
+  number
+  single_choice
+  multiple_choice
+  likert
+  likert_matrix
+  ranking
+  date
+  email
+}
+
+model User {
+  id           String   @id @default(uuid())
+  email        String   @unique
+  passwordHash String   @map("password_hash")
+  fullName     String   @map("full_name")
+  institution  String?
+  gender       String?
+  bio          String?
+  provider     String?
+  providerId   String?   @map("provider_id")
+  avatarUrl    String?   @map("avatar_url")
+  role         Role     @default(researcher)
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  surveys      Survey[]
+  responses    Response[]
+
+  @@map("users")
+}
+
+model Survey {
+  id           String       @id @default(uuid())
+  userId       String       @map("user_id")
+  title        String
+  description  String?
+  status       SurveyStatus @default(draft)
+  isAnonymous  Boolean      @default(true) @map("is_anonymous")
+  requiresAuth Boolean      @default(false) @map("requires_auth")
+  maxResponses Int?         @map("max_responses")
+  startDate    DateTime?    @map("start_date")
+  endDate      DateTime?    @map("end_date")
+  shareToken   String       @unique @map("share_token")
+  settings     Json?
+  createdAt    DateTime     @default(now()) @map("created_at")
+  updatedAt    DateTime     @updatedAt @map("updated_at")
+
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sections     Section[]
+  responses    Response[]
+  analyses     ReliabilityAnalysis[]
+
+  @@map("surveys")
+}
+
+model Section {
+  id          String   @id @default(uuid())
+  surveyId    String   @map("survey_id")
+  title       String
+  description String?
+  order       Int
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  survey      Survey     @relation(fields: [surveyId], references: [id], onDelete: Cascade)
+  questions   Question[]
+
+  @@map("sections")
+}
+
+model Question {
+  id           String       @id @default(uuid())
+  sectionId    String       @map("section_id")
+  type         QuestionType
+  text         String
+  description  String?
+  required     Boolean      @default(true)
+  order        Int
+  options      Json?        // For choice questions: [{value, label}]
+  settings     Json?        // Additional config (min, max, scale points, isReversed for Likert)
+  createdAt    DateTime     @default(now()) @map("created_at")
+  updatedAt    DateTime     @updatedAt @map("updated_at")
+
+  section      Section      @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  answers      Answer[]
+
+  @@map("questions")
+}
+
+model Response {
+  id          String   @id @default(uuid())
+  surveyId    String   @map("survey_id")
+  userId      String?  @map("user_id")
+  startedAt   DateTime @default(now()) @map("started_at")
+  completedAt DateTime? @map("completed_at")
+  ipAddress   String?  @map("ip_address")
+  userAgent   String?  @map("user_agent")
+  metadata    Json?
+
+  survey      Survey   @relation(fields: [surveyId], references: [id], onDelete: Cascade)
+  user        User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  answers     Answer[]
+
+  @@map("responses")
+}
+
+model Answer {
+  id         String   @id @default(uuid())
+  responseId String   @map("response_id")
+  questionId String   @map("question_id")
+  value      String?  // Text value
+  numericValue Float? @map("numeric_value") // For Likert, numbers
+  selectedOptions Json? @map("selected_options") // For multiple choice
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  response   Response @relation(fields: [responseId], references: [id], onDelete: Cascade)
+  question   Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@unique([responseId, questionId])
+  @@map("answers")
+}
+
+model ReliabilityAnalysis {
+  id              String   @id @default(uuid())
+  surveyId        String   @map("survey_id")
+  name            String
+  questionIds     Json     @map("question_ids") // Array of question IDs included
+  cronbachAlpha   Float?   @map("cronbach_alpha")
+  itemStats       Json?    @map("item_stats") // Per-item correlations, alpha-if-deleted
+  kmoValue        Float?   @map("kmo_value")
+  bartlettChi2    Float?   @map("bartlett_chi2")
+  bartlettDf      Int?     @map("bartlett_df")
+  bartlettPValue  Float?   @map("bartlett_p_value")
+  factorLoadings  Json?    @map("factor_loadings")
+  eigenvalues     Json?
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  survey          Survey   @relation(fields: [surveyId], references: [id], onDelete: Cascade)
+
+  @@map("reliability_analyses")
+}

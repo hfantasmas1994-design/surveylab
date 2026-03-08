@@ -1,0 +1,36 @@
+{
+  "name": "surveylab-server",
+  "version": "1.0.0",
+  "description": "Backend for SurveyLab - Academic survey platform with statistical validation",
+  "main": "src/app.js",
+  "scripts": {
+    "dev": "node --watch src/app.js",
+    "start": "node src/app.js",
+    "db:migrate": "prisma migrate dev",
+    "db:generate": "prisma generate",
+    "db:studio": "prisma studio"
+  },
+  "dependencies": {
+    "@prisma/client": "^5.10.0",
+    "bcrypt": "^5.1.1",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.1",
+    "exceljs": "^4.4.0",
+    "express": "^4.18.2",
+    "express-rate-limit": "^7.1.5",
+    "express-validator": "^7.0.1",
+    "helmet": "^7.1.0",
+    "json2csv": "^5.0.7",
+    "jsonwebtoken": "^9.0.2",
+    "jstat": "^1.9.6",
+    "ml-matrix": "^6.11.0",
+    "qrcode": "^1.5.3",
+    "simple-statistics": "^7.8.3"
+  },
+  "prisma": {
+    "seed": "node seed/index.js"
+  },
+  "devDependencies": {
+    "prisma": "^5.10.0"
+  }
+}
